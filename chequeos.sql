@@ -46,9 +46,10 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object(
         'id', id, 'fecha', fecha, 'hora', to_char(hora, 'HH24:MI'), 'personas', personas,
         'nombre', nombre, 'telefono', telefono, 'comentario', comentario, 'estado', estado,
-        'nota', nota, 'creada', creada) order by fecha, hora, id), '[]'::jsonb)
+        'nota', nota, 'creada', creada, 'actualizada', actualizada, 'estado_por', estado_por)
+        order by fecha, hora, id), '[]'::jsonb)
       from public.reservas
-     where fecha between $1 and $1 + $2 and estado in ('pendiente', 'confirmada')
+     where fecha between $1 and $1 + $2
   $q$ into r using hoy, least(greatest(coalesce(p_dias, 30), 1), 90);
   return r;
 end $$;
@@ -217,3 +218,34 @@ end $$;
 
 revoke execute on function public.chequeos_participantes() from public, anon;
 grant  execute on function public.chequeos_participantes() to authenticated;
+
+-- ---------------------------------------------------------------
+-- 5. Reservas: cambiar el estado desde la página (parte 34 del schema.sql de administración)
+-- ---------------------------------------------------------------
+alter table public.reservas add column if not exists estado_por text;
+-- Caja: solo reservas de ayer en adelante; admin, cualquiera. Queda quién y cuándo.
+create or replace function public.chequeos_reserva_estado(p_id bigint, p_estado text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  hoy   date := (now() at time zone 'Europe/Madrid')::date;
+  quien text := coalesce(auth.jwt() ->> 'email', 'caja');
+  r     public.reservas;
+begin
+  if not public.premios_es_staff() then raise exception 'Sin permiso' using errcode = '42501'; end if;
+  if p_estado not in ('pendiente', 'confirmada', 'rechazada', 'cancelada') then
+    raise exception 'Estado no válido' using errcode = '22023';
+  end if;
+  select * into r from public.reservas where id = p_id for update;
+  if not found then raise exception 'No existe esa reserva' using errcode = 'P0002'; end if;
+  if r.fecha < hoy - 1 and not coalesce(public.premios_es_admin(), false) then
+    raise exception 'Esa reserva ya pasó: cambiala desde Administración' using errcode = '42501';
+  end if;
+  update public.reservas
+     set estado = p_estado, actualizada = now(),
+         estado_por = left(quien, 120)
+   where id = p_id
+   returning * into r;
+  return jsonb_build_object('id', r.id, 'estado', r.estado, 'actualizada', r.actualizada, 'estado_por', r.estado_por);
+end $$;
+revoke execute on function public.chequeos_reserva_estado(bigint, text) from public, anon;
+grant  execute on function public.chequeos_reserva_estado(bigint, text) to authenticated;
