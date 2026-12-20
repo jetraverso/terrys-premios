@@ -249,3 +249,61 @@ begin
 end $$;
 revoke execute on function public.chequeos_reserva_estado(bigint, text) from public, anon;
 grant  execute on function public.chequeos_reserva_estado(bigint, text) to authenticated;
+
+-- =====================================================================
+-- PARTE 39 · Pedidos take away de la web en update.terrysburgers.com
+-- Para los usuarios del local (premios_staff: caja o admin), como las reservas.
+-- Solo los take away de la web (sin terraza ni camareros), de hoy en adelante.
+-- =====================================================================
+
+create or replace function public.chequeos_pedidos(p_dias int default 2)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_hoy date := (now() at time zone 'Europe/Madrid')::date;
+begin
+  if not public.premios_es_staff() then raise exception 'Sin permiso' using errcode = '42501'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'id', p.id, 'dia', p.dia, 'hora', to_char(p.hora, 'HH24:MI'),
+             'nombre', p.nombre, 'telefono', p.telefono, 'comentario', p.comentario,
+             'items', p.items, 'total', p.total, 'pagado', coalesce(p.pagado, false),
+             'estado', p.estado, 'creado', p.creado,
+             'agora', case when p.agora_estado = 'enviado' then 'WEB-' || p.agora_numero end)
+           order by p.dia, p.hora, p.id)
+      from public.pedidos_take p
+     where p.mesa is null and p.agora_centro is null
+       and p.dia between v_hoy and v_hoy + least(greatest(coalesce(p_dias, 2), 1), 7)), '[]'::jsonb);
+end;
+$$;
+revoke execute on function public.chequeos_pedidos(int) from public, anon;
+grant  execute on function public.chequeos_pedidos(int) to authenticated;
+
+-- Cambiar el estado desde el iPad (Nuevo / Preparando / Listo / Entregado / Cancelado).
+create or replace function public.chequeos_pedido_estado(p_id bigint, p_estado text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.pedidos_take;
+begin
+  if not public.premios_es_staff() then raise exception 'Sin permiso' using errcode = '42501'; end if;
+  if p_estado not in ('nuevo', 'preparando', 'listo', 'entregado', 'cancelado') then
+    raise exception 'Estado no válido';
+  end if;
+  update public.pedidos_take set estado = p_estado, actualizado = now()
+   where id = p_id and mesa is null and agora_centro is null
+     and dia >= (now() at time zone 'Europe/Madrid')::date - 1
+  returning * into r;
+  if r.id is null then raise exception 'No existe ese pedido'; end if;
+  return jsonb_build_object('id', r.id, 'estado', r.estado);
+end;
+$$;
+revoke execute on function public.chequeos_pedido_estado(bigint, text) from public, anon;
+grant  execute on function public.chequeos_pedido_estado(bigint, text) to authenticated;
