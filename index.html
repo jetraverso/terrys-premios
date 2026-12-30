@@ -363,10 +363,10 @@ const SUPABASE_URL='https://cgkpklimplpedgxbgzvu.supabase.co';
 const SUPABASE_KEY='sb_publishable_yG1hrdoynoxBBYh9LX7QpA_we_bb_qC';
 
 const NEGOCIO={
-  nombre:"Terrys Burgers S.L.",
-  cif:"",                        // completar
-  email:"",                      // email para temas de privacidad (completar)
-  local:"",                      // dirección del local, ej. "C/ Ejemplo 12, Barcelona"
+  nombre:"Terry's Burgers S.L.",
+  cif:"B55412035",
+  email:"info@terrysburgers.com",   // para temas de privacidad
+  local:"Carrer del Taquígraf Garriga 143, Bajos 2, 08029 Barcelona",
 };
 
 // Solo para mostrar la tabla de premios en la página (y para el modo demo).
@@ -605,9 +605,10 @@ $('#legal').innerHTML=`
   <p><b>Responsable:</b> ${esc(NEGOCIO.nombre)}${NEGOCIO.cif?` (CIF ${esc(NEGOCIO.cif)})`:''}${NEGOCIO.local?`, ${esc(NEGOCIO.local)}`:''}.</p>
   <p><b>Para qué:</b> gestionar el juego y tus premios (identificarte al canjearlos). Si marcas la casilla de promociones, también para enviarte ofertas de Terry's por WhatsApp o email.</p>
   <p><b>Base legal:</b> tu consentimiento. Puedes retirarlo cuando quieras.</p>
-  <p><b>Datos:</b> nombre, móvil, email si lo das, y tus jugadas. No se ceden a terceros; se guardan en servidores de Supabase en la UE.</p>
+  <p><b>Datos:</b> nombre, móvil, email si lo das, y tus jugadas. No se venden ni se ceden para publicidad de otras empresas; se guardan en Supabase, nuestro proveedor de base de datos.</p>
   <p><b>Cuánto tiempo:</b> mientras participes, y hasta que pidas que se borren.</p>
-  <p><b>Tus derechos:</b> acceder, corregir o borrar tus datos, o dejar de recibir promociones${NEGOCIO.email?`, escribiendo a <a href="mailto:${esc(NEGOCIO.email)}">${esc(NEGOCIO.email)}</a>`:', pidiéndolo en el local'}. También puedes reclamar ante la AEPD (aepd.es).</p>`;
+  <p><b>Tus derechos:</b> acceder, corregir o borrar tus datos, o dejar de recibir promociones${NEGOCIO.email?`, escribiendo a <a href="mailto:${esc(NEGOCIO.email)}">${esc(NEGOCIO.email)}</a>`:', pidiéndolo en el local'}. También puedes reclamar ante la AEPD (aepd.es).</p>
+  <p><a href="https://terrysburgers.com/privacidad/" target="_blank" rel="noopener">Ver la política de privacidad completa</a></p>`;
 $('#verPriv').onclick=e=>{e.preventDefault();abrir('#privSheet')};
 
 // ---------- Formulario ----------
